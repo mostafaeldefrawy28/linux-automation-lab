@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux VM Ansible Lab</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 4rem auto; padding: 0 1rem; line-height: 1.6; }
+    code { background: #f1f1f1; padding: .2rem .4rem; border-radius: .25rem; }
+    .ok { font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Linux VM Ansible Lab</h1>
+  <p class="ok">Nginx is running successfully.</p>
+  <p><strong>Node:</strong> {{ inventory_hostname }}</p>
+  <p><strong>Private IP:</strong> {{ ansible_host }}</p>
+  <p><strong>Managed by:</strong> Ansible</p>
+  <p>Health endpoint: <code>/healthz</code></p>
+</body>
+</html>

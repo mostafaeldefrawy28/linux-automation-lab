@@ -1,0 +1,86 @@
+---
+- name: Refresh apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install common administration packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Create shared platform group
+  ansible.builtin.group:
+    name: "{{ lab_shared_group }}"
+    state: present
+
+- name: Create application service account
+  ansible.builtin.user:
+    name: "{{ lab_app_user }}"
+    group: "{{ lab_shared_group }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+
+- name: Add lab administrator to platform group
+  ansible.builtin.user:
+    name: "{{ lab_admin_user }}"
+    groups: "{{ lab_shared_group }}"
+    append: true
+
+- name: Create lab application directories with setgid permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ lab_app_user }}"
+    group: "{{ lab_shared_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ lab_directory }}", mode: "2775" }
+    - { path: "{{ lab_directory }}/bin", mode: "2775" }
+
+- name: Deploy health API
+  ansible.builtin.template:
+    src: health_api.py.j2
+    dest: "{{ lab_directory }}/bin/health_api.py"
+    owner: "{{ lab_app_user }}"
+    group: "{{ lab_shared_group }}"
+    mode: "0750"
+  notify: Restart lab health API
+
+- name: Install systemd unit for health API
+  ansible.builtin.template:
+    src: lab-health-api.service.j2
+    dest: /etc/systemd/system/lab-health-api.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart lab health API
+
+- name: Enable and start health API
+  ansible.builtin.systemd_service:
+    name: lab-health-api
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Allow SSH through UFW before enabling firewall
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+
+- name: Set default incoming firewall policy
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Set default outgoing firewall policy
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled

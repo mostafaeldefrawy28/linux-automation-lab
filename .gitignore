@@ -1,0 +1,6 @@
+.vagrant/
+.lab-keys/
+*.retry
+.DS_Store
+.idea/
+.vscode/
