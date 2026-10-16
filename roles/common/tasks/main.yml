@@ -1,0 +1,84 @@
+---
+- name: Verify the supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts["distribution"] == supported_distribution
+      - ansible_facts["distribution_release"] == supported_distribution_release
+      - >-
+        ansible_facts["distribution_version"] is
+        version(supported_distribution_version, "==")
+    fail_msg: >-
+      This lab supports Ubuntu 24.04 (Noble) only; detected
+      {{ ansible_facts["distribution"] }}
+      {{ ansible_facts["distribution_version"] }}.
+    success_msg: Ubuntu 24.04 target verified.
+
+- name: Configure the managed hostname
+  ansible.builtin.hostname:
+    name: "{{ baseline_hostname }}"
+
+- name: Refresh the APT package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ baseline_apt_cache_valid_time }}"
+
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: "{{ baseline_packages }}"
+    state: present
+
+- name: Configure the local time zone link
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ baseline_timezone }}"
+    dest: /etc/localtime
+    owner: root
+    group: root
+    state: link
+    force: true
+
+- name: Persist the local time zone name
+  ansible.builtin.copy:
+    content: "{{ baseline_timezone }}\n"
+    dest: /etc/timezone
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start Chrony
+  ansible.builtin.systemd_service:
+    name: "{{ baseline_timesync_service }}"
+    state: started
+    enabled: true
+
+- name: Collect installed package state
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Collect service state
+  ansible.builtin.service_facts:
+
+- name: Read the static hostname
+  ansible.builtin.command: hostnamectl --static
+  register: common_hostname_result
+  changed_when: false
+
+- name: Read the configured time zone
+  ansible.builtin.command: timedatectl show --property=Timezone --value
+  register: common_timezone_result
+  changed_when: false
+
+- name: Assert the Linux baseline state
+  ansible.builtin.assert:
+    that:
+      - common_hostname_result.stdout == baseline_hostname
+      - common_timezone_result.stdout == baseline_timezone
+      - >-
+        baseline_packages | difference(ansible_facts.packages.keys()) |
+        length == 0
+      - baseline_timesync_service in ansible_facts.services
+      - >-
+        ansible_facts.services[baseline_timesync_service].state == "running"
+      - >-
+        ansible_facts.services[baseline_timesync_service].status == "enabled"
+    fail_msg: The managed host does not match the requested Linux baseline.
+    success_msg: Hostname, time zone, packages, and Chrony match the baseline.

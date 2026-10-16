@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ nginx_page_title }}</title>
+  </head>
+  <body>
+    <main>
+      <h1>{{ nginx_page_title }}</h1>
+      <p>Managed by Ansible on {{ baseline_hostname }}.</p>
+      <p id="automation-marker">{{ nginx_expected_marker }}</p>
+    </main>
+  </body>
+</html>

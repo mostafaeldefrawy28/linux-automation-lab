@@ -1,0 +1,222 @@
+---
+- name: Read active SSH peers on the lab server
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/ss
+      - -Htn
+      - state
+      - established
+      - "("
+      - sport
+      - "="
+      - ":{{ firewall_ssh_port }}"
+      - ")"
+  register: firewall_ssh_peers
+  changed_when: false
+
+- name: Require the verified lab management path
+  ansible.builtin.assert:
+    that:
+      - firewall_console_recovery_verified | bool
+      - >-
+        (ansible_host ~ ':' ~ (firewall_ssh_port | string)) in
+        firewall_ssh_peers.stdout
+      - >-
+        (firewall_management_source ~ ':') in firewall_ssh_peers.stdout
+      - ansible_host == "192.168.56.20"
+      - firewall_management_network == "192.168.56.0/24"
+    fail_msg: >-
+      The active SSH source, inventory target, or console recovery evidence does
+      not match the approved isolated lab.
+
+- name: Install UFW
+  ansible.builtin.apt:
+    name: "{{ firewall_package }}"
+    state: present
+
+- name: Configure the UFW default input policy
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: '^DEFAULT_INPUT_POLICY='
+    line: 'DEFAULT_INPUT_POLICY="DROP"'
+  notify: Reload UFW
+
+- name: Configure the UFW default output policy
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: '^DEFAULT_OUTPUT_POLICY='
+    line: 'DEFAULT_OUTPUT_POLICY="ACCEPT"'
+  notify: Reload UFW
+
+- name: Configure the UFW default forward policy
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: '^DEFAULT_FORWARD_POLICY='
+    line: 'DEFAULT_FORWARD_POLICY="DROP"'
+  notify: Reload UFW
+
+- name: Allow SSH from the lab management network
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/ufw
+      - allow
+      - from
+      - "{{ firewall_management_network }}"
+      - to
+      - any
+      - port
+      - "{{ firewall_ssh_port | string }}"
+      - proto
+      - tcp
+      - comment
+      - Ansible lab SSH
+  register: firewall_ssh_rule
+  changed_when: "'Rule added' in firewall_ssh_rule.stdout"
+
+- name: Allow HTTP from the lab management network
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/ufw
+      - allow
+      - from
+      - "{{ firewall_management_network }}"
+      - to
+      - any
+      - port
+      - "{{ firewall_http_port | string }}"
+      - proto
+      - tcp
+      - comment
+      - Ansible lab HTTP
+  register: firewall_http_rule
+  changed_when: "'Rule added' in firewall_http_rule.stdout"
+
+- name: Read rules before firewall activation
+  ansible.builtin.command: /usr/sbin/ufw show added
+  register: firewall_rules_before_activation
+  changed_when: false
+
+- name: Require explicit SSH and HTTP rules before activation
+  ansible.builtin.assert:
+    that:
+      - >-
+        ('allow from ' ~ firewall_management_network ~ ' to any port ' ~
+        (firewall_ssh_port | string) ~ ' proto tcp') in
+        firewall_rules_before_activation.stdout
+      - >-
+        ('allow from ' ~ firewall_management_network ~ ' to any port ' ~
+        (firewall_http_port | string) ~ ' proto tcp') in
+        firewall_rules_before_activation.stdout
+    fail_msg: UFW will not be activated without both approved lab-network rules.
+
+- name: Read UFW activation state
+  ansible.builtin.command: /usr/sbin/ufw status
+  register: firewall_status_before
+  changed_when: false
+
+- name: Activate UFW after safety checks
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/ufw
+      - --force
+      - enable
+  when: "'Status: inactive' in firewall_status_before.stdout"
+  changed_when: true
+
+- name: Apply managed firewall defaults
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for SSH after firewall activation
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ firewall_ssh_port }}"
+    state: started
+    timeout: 30
+  delegate_to: localhost
+  become: false
+
+- name: Prove administrator SSH after firewall activation
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_admin_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "{{ access_admin_user }}@{{ ansible_host }}"
+      - id
+      - -un
+  delegate_to: localhost
+  become: false
+  register: firewall_admin_login
+  changed_when: false
+
+- name: Prove Vagrant SSH after firewall activation
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_vagrant_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "vagrant@{{ ansible_host }}"
+      - id
+      - -un
+  delegate_to: localhost
+  become: false
+  register: firewall_vagrant_login
+  changed_when: false
+
+- name: Read final UFW status
+  ansible.builtin.command: /usr/sbin/ufw status verbose
+  register: firewall_status
+  changed_when: false
+
+- name: Collect firewall service state
+  ansible.builtin.service_facts:
+
+- name: Request HTTP through the active firewall
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ firewall_http_port }}/"
+    return_content: true
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: firewall_http_response
+
+- name: Assert firewall policy and connectivity
+  ansible.builtin.assert:
+    that:
+      - "'Status: active' in firewall_status.stdout"
+      - >-
+        'Default: deny (incoming), allow (outgoing)' in
+        firewall_status.stdout
+      - >-
+        firewall_status.stdout_lines |
+        select('search', '^22/tcp\\s+ALLOW IN\\s+192\\.168\\.56\\.0/24') |
+        list | length == 1
+      - >-
+        firewall_status.stdout_lines |
+        select('search', '^80/tcp\\s+ALLOW IN\\s+192\\.168\\.56\\.0/24') |
+        list | length == 1
+      - >-
+        firewall_status.stdout_lines |
+        select('search', 'ALLOW IN') | list | length == 2
+      - ansible_facts.services["ufw.service"].status == "enabled"
+      - firewall_admin_login.stdout == access_admin_user
+      - firewall_vagrant_login.stdout == "vagrant"
+      - nginx_expected_marker in firewall_http_response.content
+    fail_msg: >-
+      UFW policy or post-activation connectivity does not match the lab.

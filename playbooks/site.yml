@@ -1,0 +1,12 @@
+---
+- name: Configure Linux infrastructure lab servers
+  hosts: linux_servers
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - role: common
+    - role: access
+    - role: nginx
+    - role: firewall
