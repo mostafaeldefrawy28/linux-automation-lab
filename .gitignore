@@ -4,3 +4,15 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Keys and local secrets (belt and braces: keys live in .lab-keys/)
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+.env
+
+# Ansible / Python local state
+__pycache__/
+*.pyc
+.ansible/

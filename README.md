@@ -1,5 +1,7 @@
 # Linux VM & Ansible Administration Lab
 
+[![CI](https://github.com/mostafaeldefrawy28/linux-vm-ansible-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/mostafaeldefrawy28/linux-vm-ansible-lab/actions/workflows/ci.yml)
+
 A reproducible Week 1 DevOps portfolio project covering:
 
 - Multiple Ubuntu 24.04 LTS virtual machines
@@ -116,6 +118,10 @@ sudo ufw status verbose
 6. [Manual Netplan exercise](docs/06-netplan-exercise.md)
 7. [Security notes](docs/07-security-notes.md)
 8. [GitHub workflow](docs/08-github-workflow.md)
+
+## Validation / CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request: shell scripts parse, the `Vagrantfile` parses, all Ansible YAML parses, and `ansible-playbook --syntax-check` passes with the collections from `ansible/requirements.yml`. The full lab verification (`scripts/verify-lab.sh` and the idempotence test) still runs inside the VMs, since CI has no VirtualBox.
 
 ## Repository quality checklist
 

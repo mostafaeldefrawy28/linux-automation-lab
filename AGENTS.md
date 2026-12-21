@@ -2,7 +2,7 @@
 
 ## What this repository is
 
-Linux VM & Ansible Administration Lab: three Ubuntu 24.04 virtual machines built by Vagrant + VirtualBox, administered from `control` (192.168.56.10) against `web1` (192.168.56.11, host port 8081) and `web2` (192.168.56.12, host port 8082). Ansible lives under `ansible/`: `inventory/hosts.ini` with a `lab` group, `playbooks/site.yml` applying `common` to every node and `nginx` to the web nodes, and roles in `ansible/roles/`. `scripts/` bootstraps the control node and the nodes, collects evidence, generates lab keys, and verifies the lab. `docs/01-08` are the written lab guide. `evidence/` is where collected output goes. There is no CI.
+Linux VM & Ansible Administration Lab: three Ubuntu 24.04 virtual machines built by Vagrant + VirtualBox, administered from `control` (192.168.56.10) against `web1` (192.168.56.11, host port 8081) and `web2` (192.168.56.12, host port 8082). Ansible lives under `ansible/`: `inventory/hosts.ini` with a `lab` group, `playbooks/site.yml` applying `common` to every node and `nginx` to the web nodes, and roles in `ansible/roles/`. `scripts/` bootstraps the control node and the nodes, collects evidence, generates lab keys, and verifies the lab. `docs/01-08` are the written lab guide. `evidence/` is where collected output goes. CI is GitHub Actions (`.github/workflows/ci.yml`): shell/Vagrantfile/YAML syntax plus `ansible-playbook --syntax-check`. It cannot boot the VMs, so idempotence and `verify-lab.sh` remain local, in-VM checks.
 
 This is a learning-and-evidence project: the point is a reproducible lab and recorded proof, not a deployed service.
 

@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Shell scripts parse
+        run: bash -n scripts/*.sh
+
+      - name: Vagrantfile parses
+        run: ruby -c Vagrantfile
+
+      - name: Ansible YAML parses
+        run: |
+          pip install --quiet pyyaml
+          python3 - <<'PY'
+          import glob, yaml
+          files = sorted(glob.glob("ansible/**/*.yml", recursive=True))
+          for f in files:
+              yaml.safe_load(open(f))
+          print(f"{len(files)} YAML files OK")
+          PY
+
+      - name: Playbook syntax check
+        run: |
+          pip install --quiet ansible-core
+          ansible-galaxy collection install -r ansible/requirements.yml
+          cd ansible
+          ansible-playbook -i inventory/hosts.ini playbooks/site.yml --syntax-check
