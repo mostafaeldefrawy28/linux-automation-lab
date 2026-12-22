@@ -5,7 +5,7 @@ This is a disposable local lab, not a production baseline.
 ## Deliberate lab choices
 
 - `devops` receives passwordless sudo so Ansible can demonstrate privilege escalation without storing passwords.
-- SSH host-key checking is disabled because VMs are frequently destroyed and recreated.
+- SSH host-key checking is enabled in `ansible/ansible.cfg`. Ansible uses `StrictHostKeyChecking=accept-new` to accept first-seen host keys and reject changed keys.
 - Host HTTP forwarding binds only to `127.0.0.1`.
 - The private Ansible key is copied into the control VM and excluded from Git.
 
