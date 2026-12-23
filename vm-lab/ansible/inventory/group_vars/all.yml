@@ -1,0 +1,20 @@
+---
+lab_network_cidr: "192.168.56.0/24"
+lab_admin_user: devops
+lab_shared_group: platform
+lab_app_user: appsvc
+lab_directory: /opt/devops-lab
+common_packages:
+  - bash-completion
+  - curl
+  - dnsutils
+  - git
+  - htop
+  - jq
+  - net-tools
+  - python3
+  - rsync
+  - tree
+  - ufw
+  - unzip
+  - vim

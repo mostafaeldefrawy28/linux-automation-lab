@@ -1,0 +1,21 @@
+[Unit]
+Description=DevOps Lab Health API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ lab_app_user }}
+Group={{ lab_shared_group }}
+WorkingDirectory={{ lab_directory }}
+ExecStart=/usr/bin/python3 {{ lab_directory }}/bin/health_api.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths={{ lab_directory }}
+
+[Install]
+WantedBy=multi-user.target
