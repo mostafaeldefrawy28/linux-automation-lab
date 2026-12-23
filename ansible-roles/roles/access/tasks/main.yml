@@ -1,0 +1,270 @@
+---
+- name: Check the dedicated administrator public key
+  ansible.builtin.stat:
+    path: "{{ access_admin_public_key_file }}"
+  delegate_to: localhost
+  become: false
+  register: access_admin_public_key
+
+- name: Require the dedicated administrator public key
+  ansible.builtin.assert:
+    that:
+      - access_admin_public_key.stat.exists
+      - access_admin_public_key.stat.isreg
+    fail_msg: Run scripts/generate-lab-admin-key.sh before configuring access.
+
+- name: Create the dedicated administrator group
+  ansible.builtin.group:
+    name: "{{ access_admin_group }}"
+    state: present
+
+- name: Create the dedicated administrator account
+  ansible.builtin.user:
+    name: "{{ access_admin_user }}"
+    group: "{{ access_admin_group }}"
+    create_home: true
+    shell: /bin/bash
+    password_lock: true
+    state: present
+
+- name: Create the standard account
+  ansible.builtin.user:
+    name: "{{ access_standard_user }}"
+    create_home: true
+    shell: /bin/bash
+    password_lock: true
+    state: present
+
+- name: Create the administrator SSH directory
+  ansible.builtin.file:
+    path: "/home/{{ access_admin_user }}/.ssh"
+    state: directory
+    owner: "{{ access_admin_user }}"
+    group: "{{ access_admin_group }}"
+    mode: "0700"
+
+- name: Install the administrator authorized key
+  ansible.builtin.copy:
+    content: |
+      {{ lookup('ansible.builtin.file', access_admin_public_key_file) }}
+    dest: "/home/{{ access_admin_user }}/.ssh/authorized_keys"
+    owner: "{{ access_admin_user }}"
+    group: "{{ access_admin_group }}"
+    mode: "0600"
+
+- name: Configure least-privilege administrator sudo access
+  ansible.builtin.template:
+    src: lab-admin-sudoers.j2
+    dest: /etc/sudoers.d/90-lab-admin
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Enable and start the SSH service
+  ansible.builtin.systemd_service:
+    name: "{{ access_ssh_service }}"
+    state: started
+    enabled: true
+
+- name: Prove administrator key login before SSH hardening
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_admin_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "{{ access_admin_user }}@{{ ansible_host }}"
+      - id
+      - -un
+  delegate_to: localhost
+  become: false
+  register: access_admin_login_before
+  changed_when: false
+
+- name: Assert administrator login before SSH hardening
+  ansible.builtin.assert:
+    that:
+      - access_admin_login_before.rc == 0
+      - access_admin_login_before.stdout == access_admin_user
+
+- name: Test an allowed administrator sudo command
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_admin_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "{{ access_admin_user }}@{{ ansible_host }}"
+      - sudo
+      - -n
+      - /usr/bin/systemctl
+      - status
+      - chrony
+  delegate_to: localhost
+  become: false
+  register: access_admin_allowed_sudo
+  changed_when: false
+
+- name: Test a denied administrator sudo command
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_admin_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "{{ access_admin_user }}@{{ ansible_host }}"
+      - sudo
+      - -n
+      - /usr/bin/id
+  delegate_to: localhost
+  become: false
+  register: access_admin_denied_sudo
+  changed_when: false
+  failed_when: false
+
+- name: Test standard-user sudo denial
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/runuser
+      - --user
+      - "{{ access_standard_user }}"
+      - --
+      - /usr/bin/sudo
+      - -n
+      - /usr/bin/systemctl
+      - status
+      - chrony
+  register: access_standard_denied_sudo
+  changed_when: false
+  failed_when: false
+
+- name: Assert administrator and standard-user permissions
+  ansible.builtin.assert:
+    that:
+      - access_admin_allowed_sudo.rc == 0
+      - access_admin_denied_sudo.rc != 0
+      - access_standard_denied_sudo.rc != 0
+    fail_msg: >-
+      User privilege tests did not enforce the requested sudo boundaries.
+
+- name: Install the validated SSH hardening drop-in
+  ansible.builtin.template:
+    src: 00-ansible-hardening.conf.j2
+    dest: "{{ access_sshd_dropin_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Validate and reload SSH
+
+- name: Remove the superseded SSH hardening drop-in
+  ansible.builtin.file:
+    path: "{{ access_sshd_legacy_dropin_path }}"
+    state: absent
+  notify: Validate and reload SSH
+
+- name: Apply SSH hardening before post-change checks
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for a fresh SSH connection after reload
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 22
+    state: started
+    timeout: 30
+  delegate_to: localhost
+  become: false
+
+- name: Prove administrator key login after SSH hardening
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_admin_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "{{ access_admin_user }}@{{ ansible_host }}"
+      - id
+      - -un
+  delegate_to: localhost
+  become: false
+  register: access_admin_login_after
+  changed_when: false
+
+- name: Prove Vagrant key login after SSH hardening
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ access_vagrant_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ access_known_hosts_file }}"
+      - -o
+      - BatchMode=yes
+      - "vagrant@{{ ansible_host }}"
+      - id
+      - -un
+  delegate_to: localhost
+  become: false
+  register: access_vagrant_login_after
+  changed_when: false
+
+- name: Validate the active SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Read the effective SSH configuration
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: access_sshd_effective
+  changed_when: false
+
+- name: Collect final SSH service state
+  ansible.builtin.service_facts:
+
+- name: Assert hardened access state
+  ansible.builtin.assert:
+    that:
+      - access_admin_login_after.stdout == access_admin_user
+      - access_vagrant_login_after.stdout == "vagrant"
+      - "'passwordauthentication no' in access_sshd_effective.stdout"
+      - "'kbdinteractiveauthentication no' in access_sshd_effective.stdout"
+      - "'permitrootlogin no' in access_sshd_effective.stdout"
+      - "'pubkeyauthentication yes' in access_sshd_effective.stdout"
+      - access_ssh_service in ansible_facts.services
+      - ansible_facts.services[access_ssh_service].state == "running"
+      - ansible_facts.services[access_ssh_service].status == "enabled"
+    fail_msg: >-
+      SSH hardening or verified access does not match the requested state.
+    success_msg: SSH hardening and both administrator access paths are verified.

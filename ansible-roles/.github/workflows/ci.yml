@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and yamllint
+        run: pip install ansible-core yamllint
+
+      - name: Lint YAML files
+        run: find playbooks roles inventories -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | xargs -0 yamllint -d relaxed
+
+      - name: Syntax-check main playbook
+        env:
+          ANSIBLE_ROLES_PATH: roles
+        run: ansible-playbook -i inventories/lab/hosts.yml playbooks/site.yml --syntax-check

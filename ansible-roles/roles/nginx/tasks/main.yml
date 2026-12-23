@@ -1,0 +1,78 @@
+---
+- name: Install NGINX
+  ansible.builtin.apt:
+    name: "{{ nginx_package }}"
+    state: present
+
+- name: Create the managed document root
+  ansible.builtin.file:
+    path: "{{ nginx_site_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the managed landing page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ nginx_site_root }}/{{ nginx_index_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the managed NGINX virtual host
+  ansible.builtin.template:
+    src: linux-infrastructure-lab.conf.j2
+    dest: "/etc/nginx/sites-available/{{ nginx_site_name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Validate and reload NGINX
+
+- name: Enable the managed NGINX virtual host
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ nginx_site_name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ nginx_site_name }}.conf"
+    state: link
+  notify: Validate and reload NGINX
+
+- name: Disable the default NGINX virtual host
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Validate and reload NGINX
+
+- name: Enable and start NGINX
+  ansible.builtin.systemd_service:
+    name: "{{ nginx_service }}"
+    state: started
+    enabled: true
+
+- name: Apply the validated NGINX configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Validate the active NGINX configuration
+  ansible.builtin.command: /usr/sbin/nginx -t
+  changed_when: false
+
+- name: Collect NGINX service state
+  ansible.builtin.service_facts:
+
+- name: Request the managed landing page
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ nginx_listen_port }}/"
+    return_content: true
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: nginx_http_response
+
+- name: Assert NGINX runtime state and content
+  ansible.builtin.assert:
+    that:
+      - nginx_service in ansible_facts.services
+      - ansible_facts.services[nginx_service].state == "running"
+      - ansible_facts.services[nginx_service].status == "enabled"
+      - nginx_expected_marker in nginx_http_response.content
+    fail_msg: >-
+      NGINX service or managed HTTP content does not match the inventory.

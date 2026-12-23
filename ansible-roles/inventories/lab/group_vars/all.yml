@@ -1,0 +1,53 @@
+---
+supported_distribution: Ubuntu
+supported_distribution_release: noble
+supported_distribution_version: "24.04"
+
+baseline_hostname: linux-lab
+baseline_timezone: Etc/UTC
+baseline_apt_cache_valid_time: 3600
+baseline_packages:
+  - ca-certificates
+  - chrony
+  - curl
+  - vim-tiny
+baseline_timesync_service: chrony.service
+
+access_admin_user: labadmin
+access_admin_group: labadmins
+access_standard_user: labuser
+access_admin_public_key_file: >-
+  {{ inventory_dir }}/../../.vagrant/keys/labadmin_ed25519.pub
+access_admin_private_key_file: >-
+  {{ inventory_dir }}/../../.vagrant/keys/labadmin_ed25519
+access_vagrant_private_key_file: >-
+  {{ inventory_dir }}/../../.vagrant/machines/server/virtualbox/private_key
+access_known_hosts_file: >-
+  {{ inventory_dir }}/../../.vagrant/known_hosts
+access_sshd_dropin_path: /etc/ssh/sshd_config.d/00-ansible-hardening.conf
+access_sshd_legacy_dropin_path: /etc/ssh/sshd_config.d/60-ansible-hardening.conf
+access_ssh_service: ssh.service
+access_allowed_ssh_users:
+  - vagrant
+  - "{{ access_admin_user }}"
+access_admin_sudo_commands:
+  - /usr/bin/systemctl status chrony
+  - /usr/bin/systemctl status nginx
+  - /usr/bin/systemctl reload nginx
+  - /usr/sbin/nginx -t
+
+nginx_package: nginx
+nginx_service: nginx.service
+nginx_site_name: linux-infrastructure-lab
+nginx_site_root: /var/www/linux-infrastructure-lab
+nginx_index_file: index.html
+nginx_listen_port: 80
+nginx_page_title: Linux Infrastructure Automation Lab
+nginx_expected_marker: linux-infrastructure-automation-ansible
+
+firewall_package: ufw
+firewall_management_network: 192.168.56.0/24
+firewall_management_source: 192.168.56.1
+firewall_ssh_port: 22
+firewall_http_port: 80
+firewall_console_recovery_verified: true

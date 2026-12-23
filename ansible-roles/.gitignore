@@ -1,0 +1,14 @@
+.vagrant/
+.venv/
+*.retry
+*.log
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_ed25519
+vault-password*
+secrets.yml
+__pycache__/
+*.py[cod]
