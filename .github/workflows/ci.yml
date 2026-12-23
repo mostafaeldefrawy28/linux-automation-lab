@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Install controller tooling
+        run: pip install -r ansible-roles/requirements-controller.txt
+      - name: Lint Ansible YAML
+        run: |
+          find ansible-roles/playbooks ansible-roles/roles ansible-roles/inventories vm-lab/ansible \
+            -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | xargs -0 yamllint -d relaxed
+      - name: Single-server playbook syntax
+        working-directory: ansible-roles
+        run: ansible-playbook -i inventories/lab/hosts.yml playbooks/site.yml --syntax-check
+      - name: Three-VM playbook syntax
+        working-directory: vm-lab/ansible
+        run: |
+          ansible-galaxy collection install -r requirements.yml
+          ansible-playbook -i inventory/hosts.ini playbooks/site.yml --syntax-check
+      - name: ShellCheck
+        run: shellcheck -S warning ansible-roles/scripts/*.sh vm-lab/scripts/*.sh
+      - name: Vagrantfile Ruby syntax
+        run: |
+          ruby -c ansible-roles/Vagrantfile
+          ruby -c vm-lab/Vagrantfile
