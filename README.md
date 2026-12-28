@@ -63,7 +63,7 @@ GitHub Actions runs YAML linting, both Ansible playbook syntax checks, ShellChec
 
 ## Project history
 
-The `ansible-roles/` and `vm-lab/` trees were imported with Git subtree, preserving their source commit histories. Original repositories remain available:
+The `ansible-roles/` and `vm-lab/` trees were imported with Git subtree, preserving their source commit histories. The original repositories were merged into this repository and deleted on 2026-12-28:
 
-- [Linux infrastructure automation](https://github.com/mostafaeldefrawy28/linux-infrastructure-automation-ansible) ([GitLab copy](https://gitlab.com/defo14/linux-infrastructure-automation-ansible))
-- [Linux VM and Ansible lab](https://github.com/mostafaeldefrawy28/linux-vm-ansible-lab)
+- Linux infrastructure automation (`linux-infrastructure-automation-ansible`), now in `ansible-roles/` ([GitLab copy](https://gitlab.com/defo14/linux-infrastructure-automation-ansible))
+- Linux VM and Ansible lab (`linux-vm-ansible-lab`), now in `vm-lab/`
