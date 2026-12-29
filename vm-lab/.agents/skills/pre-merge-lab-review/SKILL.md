@@ -5,7 +5,7 @@ description: Pre-merge review for the Linux VM and Ansible lab changes to the Va
 
 # Pre-merge review (Linux VM + Ansible lab)
 
-Read-only. Report findings; do not edit files unless asked. There is no CI here, so this review and an actual playbook run are the gate.
+Read-only. Report findings; do not edit files unless asked. The combined repository's root `.github/workflows/ci.yml` checks YAML, playbook syntax, shell scripts and Vagrantfiles for both labs. Verify playbook execution and idempotence in the VMs for changes that require runtime evidence.
 
 ## Inputs
 
