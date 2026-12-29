@@ -26,11 +26,20 @@ jobs:
       - name: Single-server playbook syntax
         working-directory: ansible-roles
         run: ansible-playbook -i inventories/lab/hosts.yml playbooks/site.yml --syntax-check
+      - name: Install community.general 10.7.9 from GitHub
+        shell: bash
+        run: |
+          # Official 10.7.9 tag, pinned to its commit and source archive digest.
+          archive="$RUNNER_TEMP/community-general-10.7.9.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            https://codeload.github.com/ansible-collections/community.general/tar.gz/2ef0d717486bc16bd876d5a0f314e111df467c03
+          echo "f5a6393a4d41257192a3eaa2d878cad2a4fd7bc8b9e09552fd9f4e14a71fd092  $archive" | sha256sum --check
+          source_dir=$(mktemp -d "$RUNNER_TEMP/community-general.XXXXXX")
+          tar -xzf "$archive" -C "$source_dir" --strip-components=1
+          ansible-galaxy collection install --offline "$source_dir"
       - name: Three-VM playbook syntax
         working-directory: vm-lab/ansible
-        run: |
-          ansible-galaxy collection install -r requirements.yml
-          ansible-playbook -i inventory/hosts.ini playbooks/site.yml --syntax-check
+        run: ansible-playbook -i inventory/hosts.ini playbooks/site.yml --syntax-check
       - name: ShellCheck
         run: shellcheck -S warning ansible-roles/scripts/*.sh vm-lab/scripts/*.sh
       - name: Vagrantfile Ruby syntax
