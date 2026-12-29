@@ -2,7 +2,7 @@
 
 ## What this repository is
 
-Linux VM & Ansible Administration Lab: three Ubuntu 24.04 virtual machines built by Vagrant + VirtualBox, administered from `control` (192.168.56.10) against `web1` (192.168.56.11, host port 8081) and `web2` (192.168.56.12, host port 8082). Ansible lives under `ansible/`: `inventory/hosts.ini` with a `lab` group, `playbooks/site.yml` applying `common` to every node and `nginx` to the web nodes, and roles in `ansible/roles/`. `scripts/` bootstraps the control node and the nodes, collects evidence, generates lab keys, and verifies the lab. `docs/01-08` are the written lab guide. `evidence/` is where collected output goes. CI is GitHub Actions (`.github/workflows/ci.yml`): shell/Vagrantfile/YAML syntax plus `ansible-playbook --syntax-check`. It cannot boot the VMs, so idempotence and `verify-lab.sh` remain local, in-VM checks.
+Linux VM & Ansible Administration Lab: three Ubuntu 24.04 virtual machines built by Vagrant + VirtualBox, administered from `control` (192.168.56.10) against `web1` (192.168.56.11, host port 8081) and `web2` (192.168.56.12, host port 8082). Ansible lives under `ansible/`: `inventory/hosts.ini` with a `lab` group, `playbooks/site.yml` applying `common` to every node and `nginx` to the web nodes, and roles in `ansible/roles/`. `scripts/` bootstraps the control node and the nodes, collects evidence, generates lab keys, and verifies the lab. The numbered guides are in `docs/`. `evidence/` is where collected output goes. Follow the combined repository's root `AGENTS.md` for CI.
 
 This is a learning-and-evidence project: the point is a reproducible lab and recorded proof, not a deployed service.
 
@@ -17,13 +17,13 @@ This is a learning-and-evidence project: the point is a reproducible lab and rec
 
 ## Commands
 
-- Bring up the lab: `vagrant up` (from the repo root)
+- Generate keys from `vm-lab/`: `bash scripts/generate-lab-key.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File scripts/generate-lab-key.ps1` on Windows.
+- Bring up the lab from `vm-lab/`: `vagrant up --provider=virtualbox`
 - Connect: `vagrant ssh control`
-- Inside the control VM: `./scripts/bootstrap-control.sh`, then `ansible lab -m ping`
-- Apply: `cd ansible && ansible-playbook playbooks/site.yml`
-- Verify: `./scripts/verify-lab.sh` (connectivity, hostnames and addresses, service state, firewall state, HTTP checks, recent application logs)
-- Evidence: `./scripts/collect-evidence.sh` writes into `evidence/`
-- Keys: `./scripts/generate-lab-key.sh` on Linux/macOS, `./scripts/generate-lab-key.ps1` on Windows
+- Inside the control VM: `cd /vagrant/ansible`, then `ansible lab -m ping`
+- Apply: `ansible-playbook playbooks/site.yml` twice to check idempotence.
+- Verify: `bash /vagrant/scripts/verify-lab.sh` (connectivity, hostnames and addresses, service state, firewall state, HTTP checks, recent application logs)
+- Evidence: `bash /vagrant/scripts/collect-evidence.sh` writes into `evidence/`
 
 ## Code Review Rules
 

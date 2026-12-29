@@ -5,7 +5,7 @@ description: Pre-merge review for the Ansible Linux lab changes to roles, the pl
 
 # Pre-merge review (Ansible Linux lab)
 
-Read-only. Report findings; do not edit files unless asked. No CI exists, so this review plus an actual two-run playbook execution is the gate. This project exists in two places (GitLab public, GitHub private) with identical content; check both if you are preparing a change for both.
+Read-only. Report findings; do not edit files unless asked. The combined repository's root `.github/workflows/ci.yml` checks YAML, playbook syntax, shell scripts and Vagrantfiles for both labs. This review still requires two actual playbook runs to verify idempotence.
 
 ## Inputs
 
@@ -43,10 +43,10 @@ If the venv or a tool is missing, say the check did not run.
 - Role tasks, handlers and templates agree: a template variable without a default in `group_vars` is a finding.
 - `scripts/validate.sh` and `scripts/runtime-validate.sh` still cover what the README says they cover.
 
-## Step 5: claims and the second copy
+## Step 5: claims and evidence
 
 - README and `docs/` only claim runs that happened, with command and date.
-- If the change is meant for both hosted copies, both get it, or the difference is stated in the report.
+- Report CI checks and VM runs separately.
 
 ## Output
 

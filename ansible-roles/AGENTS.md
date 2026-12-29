@@ -1,10 +1,10 @@
 # AGENTS.md
 
-This file covers one project that exists twice, with identical content: `gitlab.com/defo14/linux-infrastructure-automation-ansible` (public) and `github.com/mostafaeldefrawy28/linux-infrastructure-automation-ansible` (private). Verified identical on `README.md`, `playbooks/site.yml`, `roles/nginx/tasks/main.yml` and the root file list. Keep both copies in step, or drop one deliberately.
+This file covers the single-server lab in `linux-automation-lab/ansible-roles`. Run its commands from this directory. Follow the combined repository's root `AGENTS.md` for CI.
 
 ## What this repository is
 
-A reproducible single-node Ubuntu 24.04 lab driven by Windows Vagrant + VirtualBox from WSL2: baseline packages and Chrony, `labadmin` and `labuser` accounts, key-only SSH with root login denied, a validated least-privilege sudoers file, NGINX with a managed vhost and static page, and UFW allowing only TCP/22 and TCP/80 from `192.168.56.0/24`. Roles: `common`, `access`, `nginx`, `firewall`. Orchestration is only `playbooks/site.yml`; every value lives in `inventories/lab/group_vars/all.yml`. Validation is a documented chain: `scripts/validate.sh`, yamllint, syntax check, ansible-lint, `scripts/runtime-validate.sh`, `git diff --check`. There is no CI.
+A reproducible single-node Ubuntu 24.04 lab driven by Windows Vagrant + VirtualBox from WSL2: baseline packages and Chrony, `labadmin` and `labuser` accounts, key-only SSH with root login denied, a validated least-privilege sudoers file, NGINX with a managed vhost and static page, and UFW allowing only TCP/22 and TCP/80 from `192.168.56.0/24`. Roles: `common`, `access`, `nginx`, `firewall`. Orchestration is only `playbooks/site.yml`; every value lives in `inventories/lab/group_vars/all.yml`.
 
 The lab's own claim: full-play idempotence (`changed=0` on the second run) plus a controlled NGINX drift-and-recovery test.
 
@@ -15,7 +15,7 @@ The lab's own claim: full-play idempotence (`changed=0` on the second run) plus 
 - Do not weaken the security baseline to make a task easier: no password authentication, no root login, no UFW widening beyond the lab network, no sudoers entry beyond the documented four commands.
 - `ansible.cfg` keeps `host_key_checking = True` and the `UserKnownHostsFile` under `.vagrant/`. Removing host key checking is a finding.
 - Vagrant on Windows must drive the Windows VirtualBox provider; the documented `VAGRANT_BIN` and `VBOXMANAGE_BIN` exports are part of the setup, not noise.
-- Pin the controller toolchain: `requirements-controller.txt` (ansible-core 2.21.5, ansible-lint 26.10.1, yamllint 1.38.0). Do not install into a global Python.
+- Use the versions pinned in `requirements-controller.txt`. Do not install into a global Python.
 
 ## Commands
 
@@ -34,7 +34,6 @@ The lab's own claim: full-play idempotence (`changed=0` on the second run) plus 
 - `playbooks/site.yml` stays orchestration only: no tasks inline.
 - Firewall and access changes must keep the SSH-safety guards and the console-recovery path described in the README.
 - README, `docs/` and the evidence files must only claim runs that happened, with the command used.
-- If both hosted copies exist, a change lands in both or the difference is stated.
 
 ## Before opening a pull request
 
